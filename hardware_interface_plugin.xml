@@ -1,0 +1,9 @@
+<library path="robotiq_robot_driver_plugin">
+    <class name="robotiq_robot_driver/RobotiqPositionHardwareInterface"
+            type="robotiq_robot_driver::RobotiqPositionHardwareInterface"
+            base_class_type="hardware_interface::SystemInterface">
+        <description>
+            ROS2 Control System Driver for Robotiq 2F grippers.
+        </description>
+    </class>
+</library>
