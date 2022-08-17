@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 #include <limits>
+#include <thread>
+#include <mutex>
 
 #include <hardware_interface/hardware_info.hpp>
 #include <hardware_interface/system_interface.hpp>
@@ -95,6 +97,8 @@ protected:
     void send_command(const std::vector<uint16_t>& data);
     void read_state(std::vector<uint16_t>& data);
 
+    void run();
+
     std::shared_ptr<modbus_t> modbus_;
 
     std::vector<double> hw_commands_positions_;
@@ -112,6 +116,10 @@ protected:
     std::vector<u_int16_t> command_data_;
     std::vector<u_int16_t> state_data_;
     double width_;
+
+    std::unique_ptr<std::thread> main_thread_;
+    bool keep_running_;
+    std::mutex data_mutex_;
 
     std::shared_ptr<rclcpp::Clock> clock_;
 };
