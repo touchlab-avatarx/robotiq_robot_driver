@@ -307,6 +307,14 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::read(const rcl
 hardware_interface::return_type RobotiqPositionHardwareInterface::write(const rclcpp::Time& time,
                                                                    const rclcpp::Duration& period)
 {
+    if(hw_commands_velocities_[0] < 0.0)
+    {
+        command_.rGTO = 0;
+    }
+    else
+    {
+        command_.rGTO = 1;
+    }
     // Gripper width [0, 0.14] (m)
     command_.rPR = 255 - static_cast<u_int8_t>(clip(hw_commands_positions_[0] / width_, 0.0, 1.0) * 255);
     // Gripper speed [0.013, 0.1] (m/s)
