@@ -15,11 +15,16 @@
 #include <hardware_interface/types/hardware_interface_return_values.hpp>
 #include <hardware_interface/visibility_control.h>
 
+#include <rclcpp/rclcpp.hpp>
 #include <rclcpp/macros.hpp>
 #include <rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp>
 #include <rclcpp_lifecycle/state.hpp>
+#include <realtime_tools/realtime_publisher.h>
+#include <std_msgs/msg/int32.hpp>
 
 #include <modbus.h>
+
+using GripStatusPublisher = realtime_tools::RealtimePublisher<std_msgs::msg::Int32>;
 
 namespace robotiq_robot_driver
 {
@@ -122,6 +127,11 @@ protected:
     std::mutex data_mutex_;
 
     std::shared_ptr<rclcpp::Clock> clock_;
+
+    rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr grip_publisher_;
+    std::unique_ptr<GripStatusPublisher> grip_realtime_publisher_;
+    std::string prefix_;
+    std::shared_ptr<rclcpp::Node> node_;
 };
 
 } // namespace robotiq_robot_driver

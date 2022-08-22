@@ -19,6 +19,7 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(rclpy REQUIRED)
 find_package(PkgConfig REQUIRED)
+find_package(realtime_tools REQUIRED)
 
 pkg_check_modules(modbus REQUIRED libmodbus)
 
@@ -31,6 +32,7 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   pluginlib
   rclcpp
   rclcpp_lifecycle
+  realtime_tools
 )
 
 add_library(robotiq_robot_driver_plugin

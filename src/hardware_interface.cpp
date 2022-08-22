@@ -96,6 +96,26 @@ RobotiqPositionHardwareInterface::on_init(const hardware_interface::HardwareInfo
     command_data_.resize(3);
     state_data_.resize(3);
 
+    if (info_.hardware_parameters.find("prefix") == info_.hardware_parameters.end())
+    {
+        prefix_ = "gripper_hardware";
+    }
+    else
+    {
+        prefix_ = info_.hardware_parameters["prefix"] + "gripper_hardware";
+    }
+
+    rclcpp::NodeOptions node_options;
+    node_options.allow_undeclared_parameters(true);
+    node_options.automatically_declare_parameters_from_overrides(true);
+    node_ = rclcpp::Node::make_shared(prefix_, node_options);
+
+    std::thread ros_thread([this]() -> void {
+        rclcpp::spin(node_);
+        rclcpp::shutdown();
+    });
+    ros_thread.detach();
+
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
@@ -151,6 +171,9 @@ RobotiqPositionHardwareInterface::on_activate(const rclcpp_lifecycle::State& pre
         RCLCPP_FATAL(logger, "Can't connect to port '%s'", port.c_str());
         return hardware_interface::CallbackReturn::ERROR;
     }
+
+    grip_publisher_ = node_->create_publisher<std_msgs::msg::Int32>("~/grip", rclcpp::SystemDefaultsQoS());
+    grip_realtime_publisher_ = std::make_unique<GripStatusPublisher>(grip_publisher_);
 
     for (std::size_t i = 0; i < hw_states_positions_.size(); ++i)
     {
@@ -265,6 +288,12 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::read(const rcl
     hw_states_effort_[command_interface_id_] = static_cast<double>(state_.gCU) / 255.0 * 1e-2;
     // Last commanded position (m)
     hw_states_command_[command_interface_id_] = static_cast<double>(state_.gPR) / 255.0 * 1e-2;
+
+    if (grip_realtime_publisher_ && grip_realtime_publisher_->trylock())
+    {
+        grip_realtime_publisher_->msg_.data = state_.gOBJ;
+        grip_realtime_publisher_->unlockAndPublish();
+    }
 
     switch (state_.gFLT & 0x0F)
     {
