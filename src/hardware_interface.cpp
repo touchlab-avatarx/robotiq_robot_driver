@@ -1,4 +1,4 @@
-// Copyright (c) 2022 Touchlab Limited. All Rights Reserved
+// Copyright (c) 2025 Touchlab Limited. All Rights Reserved
 // Unauthorized copying or modifications of this file, via any medium is strictly prohibited.
 
 #include <algorithm>
@@ -81,9 +81,7 @@ RobotiqPositionHardwareInterface::on_init(const hardware_interface::HardwareInfo
                 joint.state_interfaces[0].name == hardware_interface::HW_IF_EFFORT)
             {
                 command_interface_id_ = id;
-            }
-            else
-            {
+            } else {
                 RCLCPP_FATAL(
                     logger, "Joint '%s' has %s command interface. Expected %s.", joint.name.c_str(),
                     joint.command_interfaces[0].name.c_str(), hardware_interface::HW_IF_POSITION);
@@ -99,9 +97,7 @@ RobotiqPositionHardwareInterface::on_init(const hardware_interface::HardwareInfo
     if (info_.hardware_parameters.find("prefix") == info_.hardware_parameters.end())
     {
         prefix_ = "gripper_hardware";
-    }
-    else
-    {
+    } else {
         prefix_ = info_.hardware_parameters["prefix"] + "gripper_hardware";
     }
 
@@ -119,7 +115,8 @@ RobotiqPositionHardwareInterface::on_init(const hardware_interface::HardwareInfo
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
-std::vector<hardware_interface::StateInterface> RobotiqPositionHardwareInterface::export_state_interfaces()
+std::vector<hardware_interface::StateInterface>
+RobotiqPositionHardwareInterface::export_state_interfaces()
 {
     std::vector<hardware_interface::StateInterface> state_interfaces;
     for (std::size_t i = 0; i < info_.joints.size(); ++i)
@@ -136,15 +133,19 @@ std::vector<hardware_interface::StateInterface> RobotiqPositionHardwareInterface
     return state_interfaces;
 }
 
-std::vector<hardware_interface::CommandInterface> RobotiqPositionHardwareInterface::export_command_interfaces()
+std::vector<hardware_interface::CommandInterface>
+RobotiqPositionHardwareInterface::export_command_interfaces()
 {
     std::vector<hardware_interface::CommandInterface> command_interfaces;
     command_interfaces.emplace_back(hardware_interface::CommandInterface(
-        info_.joints[command_interface_id_].name, hardware_interface::HW_IF_POSITION, &hw_commands_positions_[0]));
+        info_.joints[command_interface_id_].name, hardware_interface::HW_IF_POSITION,
+        &hw_commands_positions_[0]));
     command_interfaces.emplace_back(hardware_interface::CommandInterface(
-        info_.joints[command_interface_id_].name, hardware_interface::HW_IF_VELOCITY, &hw_commands_velocities_[0]));
+        info_.joints[command_interface_id_].name, hardware_interface::HW_IF_VELOCITY,
+        &hw_commands_velocities_[0]));
     command_interfaces.emplace_back(hardware_interface::CommandInterface(
-        info_.joints[command_interface_id_].name, hardware_interface::HW_IF_EFFORT, &hw_commands_effort_[0]));
+        info_.joints[command_interface_id_].name, hardware_interface::HW_IF_EFFORT,
+        &hw_commands_effort_[0]));
     return command_interfaces;
 }
 
@@ -154,14 +155,13 @@ RobotiqPositionHardwareInterface::on_activate(const rclcpp_lifecycle::State& pre
     if (info_.hardware_parameters.find("width") == info_.hardware_parameters.end())
     {
         width_ = 0.14;
-    }
-    else
-    {
+    } else {
         width_ = std::stod(info_.hardware_parameters["width"]);
     }
     std::string port = info_.hardware_parameters["robot_port"];
     RCLCPP_INFO(logger, "Connecting robotiq on port '%s'", port.c_str());
-    modbus_ = std::shared_ptr<modbus_t>(modbus_new_rtu(port.c_str(), 115200, 'N', 8, 1), modbus_free);
+    modbus_ = std::shared_ptr<modbus_t>(modbus_new_rtu(port.c_str(), 115200, 'N', 8, 1),
+        modbus_free);
     modbus_set_slave(modbus_.get(), 0x0009);
     modbus_rtu_set_serial_mode(modbus_.get(), MODBUS_RTU_RS485);
     modbus_rtu_set_rts(modbus_.get(), MODBUS_RTU_RTS_NONE);
@@ -172,8 +172,9 @@ RobotiqPositionHardwareInterface::on_activate(const rclcpp_lifecycle::State& pre
         return hardware_interface::CallbackReturn::ERROR;
     }
 
-    grip_publisher_ = node_->create_publisher<std_msgs::msg::Int32>("~/grip", rclcpp::SystemDefaultsQoS());
-    grip_realtime_publisher_ = std::make_unique<GripStatusPublisher>(grip_publisher_);
+    grip_publisher_ = node_->create_publisher<std_msgs::msg::Int32>("~/grip",
+        rclcpp::SystemDefaultsQoS());
+    grip_realtime_publisher_.reset(new GripStatusPublisher(grip_publisher_));
 
     for (std::size_t i = 0; i < hw_states_positions_.size(); ++i)
     {
@@ -227,7 +228,8 @@ RobotiqPositionHardwareInterface::on_activate(const rclcpp_lifecycle::State& pre
 
     auto activate_time = std::chrono::system_clock::now();
     bool activated = false;
-    while (std::chrono::duration<double>(std::chrono::system_clock::now() - activate_time).count() < 5.0)
+    while (std::chrono::duration<double>(std::chrono::system_clock::now() - activate_time).count()
+        < 5.0)
     {
         send_command(command_data_);
         std::this_thread::sleep_for(100ms);
@@ -243,10 +245,9 @@ RobotiqPositionHardwareInterface::on_activate(const rclcpp_lifecycle::State& pre
     {
         keep_running_ = true;
         main_thread_.reset(new std::thread([&]() {run();}));
+        std::this_thread::sleep_for(2s);
         return hardware_interface::CallbackReturn::SUCCESS;
-    }
-    else
-    {
+    } else {
         RCLCPP_FATAL(logger, "Failed to activate gripper within 5s.");
         return hardware_interface::CallbackReturn::ERROR;
     }
@@ -257,33 +258,56 @@ void RobotiqPositionHardwareInterface::send_command(const std::vector<uint16_t>&
     modbus_write_registers(modbus_.get(), 1000, data.size(), data.data());
 }
 
-void RobotiqPositionHardwareInterface::read_state(std::vector<uint16_t>& data)
+bool RobotiqPositionHardwareInterface::read_state(std::vector<uint16_t>& data)
 {
-    modbus_read_registers(modbus_.get(), 2000, data.size(), data.data());
+    return modbus_read_registers(modbus_.get(), 2000, data.size(), data.data()) > 0;
 }
 
 hardware_interface::CallbackReturn
 RobotiqPositionHardwareInterface::on_deactivate(const rclcpp_lifecycle::State& previous_state)
 {
     keep_running_ = false;
-    main_thread_->join();
-    modbus_close(modbus_.get());
-    modbus_ = nullptr;
+    if (main_thread_ && main_thread_->joinable())
+        main_thread_->join();
+    if (modbus_)
+        modbus_close(modbus_.get());
+    modbus_.reset();
+    grip_realtime_publisher_.reset();
     return hardware_interface::CallbackReturn::SUCCESS;
+}
+
+RobotiqPositionHardwareInterface::~RobotiqPositionHardwareInterface()
+{
+    keep_running_ = false;
+    if (main_thread_ && main_thread_->joinable())
+        main_thread_->join();
+    if (modbus_)
+        modbus_close(modbus_.get());
+    modbus_.reset();
+    grip_realtime_publisher_.reset();
+    if (node_)
+    {
+        rclcpp::shutdown();
+        node_.reset();
+    }
 }
 
 hardware_interface::return_type RobotiqPositionHardwareInterface::read(const rclcpp::Time& time,
                                                                   const rclcpp::Duration& period)
 {
+    bool is_recent;
     std::unique_lock<std::mutex> guard(data_mutex_);
     state_.update_from_message(state_data_);
+    is_recent = std::chrono::system_clock::now() < state_.last_update + 1s;
     guard.unlock();
 
     double last_position = hw_states_positions_[command_interface_id_];
     // Measured position (m)
-    hw_states_positions_[command_interface_id_] = static_cast<double>(255 - state_.gPO) / 255.0 * width_;
+    hw_states_positions_[command_interface_id_] =
+        static_cast<double>(255 - state_.gPO) / 255.0 * width_;
     // Num. diff. velocity (m/s)
-    hw_states_velocities_[command_interface_id_] = (hw_states_positions_[command_interface_id_] - last_position) / period.seconds();
+    hw_states_velocities_[command_interface_id_] =
+        (hw_states_positions_[command_interface_id_] - last_position) / period.seconds();
     // Current (A)
     hw_states_effort_[command_interface_id_] = static_cast<double>(state_.gCU) / 255.0 * 1e-2;
     // Last commanded position (m)
@@ -298,16 +322,21 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::read(const rcl
     switch (state_.gFLT & 0x0F)
     {
         case 5:
-            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Action delayed, the activation (re-activation) must be completed prior to performing the action.");
+            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000,
+                "Action delayed, the activation (re-activation) must be completed prior to "
+                "performing the action.");
             break;
         case 6:
-            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "The activation bit must be set prior to performing the action.");
+            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "The activation bit must be set "
+                "prior to performing the action.");
             break;
         case 8:
-            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Maximum operating temperature exceeded (≥ 85 °C internally), let cool down (below 80 °C).");
+            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Maximum operating temperature "
+                "exceeded (≥ 85 °C internally), let cool down (below 80 °C).");
             break;
         case 9:
-            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "No communication during at least 1 second.");
+            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "No communication during at "
+                "least 1 second.");
             break;
         case 10:
             RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Under minimum operating voltage.");
@@ -316,10 +345,12 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::read(const rcl
             RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Automatic release in progress.");
             break;
         case 12:
-            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Internal fault; contact support@robotiq.com.");
+            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Internal fault; contact "
+                "support@robotiq.com.");
             break;
         case 13:
-            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Activation fault, verify that no interference or other error occurred.");
+            RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Activation fault, verify that "
+                "no interference or other error occurred.");
             break;
         case 14:
             RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Overcurrent triggered.");
@@ -327,6 +358,13 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::read(const rcl
         case 15:
             RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "Automatic release completed.");
             break;
+    }
+
+    if (!is_recent)
+    {
+        RCLCPP_ERROR_STREAM_THROTTLE(logger, *clock_, 1000, "No communication during at least "
+            "1 second.");
+        return hardware_interface::return_type::ERROR;
     }
 
 
@@ -339,17 +377,18 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::write(const rc
     if(hw_commands_velocities_[0] < 0.0)
     {
         command_.rGTO = 0;
-    }
-    else
-    {
+    } else {
         command_.rGTO = 1;
     }
     // Gripper width [0, 0.14] (m)
-    command_.rPR = 255 - static_cast<u_int8_t>(clip(hw_commands_positions_[0] / width_, 0.0, 1.0) * 255);
+    command_.rPR =
+        255 - static_cast<u_int8_t>(clip(hw_commands_positions_[0] / width_, 0.0, 1.0) * 255);
     // Gripper speed [0.013, 0.1] (m/s)
-    command_.rSP = static_cast<u_int8_t>(std::min(std::max((hw_commands_velocities_[0] - 0.013) / 0.087 * 255.0, 0.0), 255.0));
+    command_.rSP = static_cast<u_int8_t>(
+        std::min(std::max((hw_commands_velocities_[0] - 0.013) / 0.087 * 255.0, 0.0), 255.0));
     // Gripper force [30, 100] (N)
-    command_.rFR = static_cast<u_int8_t>(std::min(std::max((hw_commands_effort_[0] - 30.0) / 70.0 * 255.0, 0.0), 255.0));
+    command_.rFR = static_cast<u_int8_t>(
+        std::min(std::max((hw_commands_effort_[0] - 30.0) / 70.0 * 255.0, 0.0), 255.0));
     std::unique_lock<std::mutex> guard(data_mutex_);
     command_.update_message(command_data_);
     guard.unlock();
@@ -357,14 +396,16 @@ hardware_interface::return_type RobotiqPositionHardwareInterface::write(const rc
 }
 
 hardware_interface::return_type RobotiqPositionHardwareInterface::prepare_command_mode_switch(
-    const std::vector<std::string>& start_interfaces, const std::vector<std::string>& stop_interfaces)
+    const std::vector<std::string>& start_interfaces,
+    const std::vector<std::string>& stop_interfaces)
 {
     hardware_interface::return_type ret_val = hardware_interface::return_type::OK;
     return ret_val;
 }
 
 hardware_interface::return_type RobotiqPositionHardwareInterface::perform_command_mode_switch(
-    const std::vector<std::string>& start_interfaces, const std::vector<std::string>& stop_interfaces)
+    const std::vector<std::string>& start_interfaces,
+    const std::vector<std::string>& stop_interfaces)
 {
     hardware_interface::return_type ret_val = hardware_interface::return_type::OK;
     return ret_val;
@@ -379,21 +420,26 @@ void RobotiqPositionHardwareInterface::run()
 
     while (keep_running_)
     {
-        read_state(state_data);
+        if (read_state(state_data))
+        {
+            std::unique_lock<std::mutex> guard(data_mutex_);
+            command_data = command_data_;
+            state_data_ = state_data;
+            state_.last_update = std::chrono::system_clock::now();
+            guard.unlock();
 
-        std::unique_lock<std::mutex> guard(data_mutex_);
-        command_data = command_data_;
-        state_data_ = state_data;
-        guard.unlock();
-
-        send_command(command_data);
-        std::this_thread::yield();
+            send_command(command_data);
+            std::this_thread::yield();
+        } else {
+            std::this_thread::sleep_for(100ms);
+        }
     }
 }
 
-} // namespace robotiq_robot_driver
+}  // namespace robotiq_robot_driver
 
 #include "pluginlib/class_list_macros.hpp"
 
-PLUGINLIB_EXPORT_CLASS(robotiq_robot_driver::RobotiqPositionHardwareInterface, hardware_interface::SystemInterface)
+PLUGINLIB_EXPORT_CLASS(robotiq_robot_driver::RobotiqPositionHardwareInterface,
+    hardware_interface::SystemInterface)
 

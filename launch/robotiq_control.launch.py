@@ -1,4 +1,4 @@
-# Copyright (c) 2022 Touchlab Limited. All Rights Reserved
+# Copyright (c) 2025 Touchlab Limited. All Rights Reserved
 # Unauthorized copying or modifications of this file, via any medium is strictly prohibited.
 
 from launch import LaunchDescription
@@ -9,6 +9,9 @@ from launch.substitutions import Command, FindExecutable, LaunchConfiguration, P
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
+from launch.actions import EmitEvent, RegisterEventHandler
+from launch.events import Shutdown
+from launch.event_handlers import OnProcessExit
 
 def launch_setup(context, *args, **kwargs):
 
@@ -57,15 +60,6 @@ def launch_setup(context, *args, **kwargs):
         executable="ros2_control_node",
         parameters=[robot_description, initial_joint_controllers],
         output="screen",
-        condition=IfCondition(use_fake_hardware),
-    )
-
-    robotiq_control_node = Node(
-        package="robotiq_robot_driver",
-        executable="robotiq_ros2_control_node",
-        parameters=[robot_description, initial_joint_controllers],
-        output="screen",
-        condition=UnlessCondition(use_fake_hardware),
     )
 
     robot_state_publisher_node = Node(
@@ -90,12 +84,6 @@ def launch_setup(context, *args, **kwargs):
         arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager"],
     )
 
-    forward_position_controller_spawner_stopped = Node(
-        package="controller_manager",
-        executable="spawner",
-        arguments=["forward_position_controller", "-c", "/controller_manager", "--stopped"],
-    )
-
     # There may be other controllers of the joints, but this is the initially-started one
     initial_joint_controller_spawner_started = []
     for controller in str(initial_joint_controller.perform(context)).split(" "):
@@ -108,16 +96,21 @@ def launch_setup(context, *args, **kwargs):
 
     delayed_controllers = TimerAction(period=2.0, actions = [
         joint_state_broadcaster_spawner,
-        forward_position_controller_spawner_stopped,
     ] + initial_joint_controller_spawner_started)
 
     nodes_to_start = [
         control_node,
-        robotiq_control_node,
         robot_state_publisher_node,
         rviz_node,
         delayed_controllers,
     ]
+
+    nodes_to_start.append(RegisterEventHandler(
+        OnProcessExit(
+            target_action=control_node,
+            on_exit=[EmitEvent(event=Shutdown(reason='Controller died'))]
+        )
+    ))
 
     return nodes_to_start
 
@@ -165,7 +158,7 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "prefix",
-            default_value='""',
+            default_value='"robotiq_"',
             description="Prefix of the joint names, useful for \
         multi-robot setup. If changed than also joint names in the controllers' configuration \
         have to be updated.",

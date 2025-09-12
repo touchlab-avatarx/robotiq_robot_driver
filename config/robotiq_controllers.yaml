@@ -1,6 +1,6 @@
 controller_manager:
   ros__parameters:
-    update_rate: 200  # Hz
+    update_rate: 200 # Hz
 
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
@@ -20,15 +20,16 @@ controller_manager:
 joint_trajectory_controller:
   ros__parameters:
     joints:
-      - robotiq_gripper_open_joint
+    - robotiq_gripper_open_joint
     command_interfaces:
-      - position
+    - position
     state_interfaces:
-      - position
-      - velocity
+    - position
+    - velocity
     state_publish_rate: 100.0
     action_monitor_rate: 20.0
     allow_partial_joints_goal: false
+    open_loop_control: true
     constraints:
       stopped_velocity_tolerance: 0.2
       goal_time: 0.0
@@ -37,16 +38,16 @@ joint_trajectory_controller:
 gripper_controller:
   ros__parameters:
     joints:
-      - robotiq_gripper_open_joint
+    - robotiq_gripper_open_joint
 
 gripper_speed_controller:
   ros__parameters:
     interface_name: velocity
     joints:
-      - robotiq_gripper_open_joint
+    - robotiq_gripper_open_joint
 
 gripper_force_controller:
   ros__parameters:
     interface_name: effort
     joints:
-      - robotiq_gripper_open_joint
+    - robotiq_gripper_open_joint
