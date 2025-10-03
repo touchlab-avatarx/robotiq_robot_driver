@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.20)
 project(robotiq_robot_driver)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -60,20 +60,6 @@ ament_target_dependencies(
   ${THIS_PACKAGE_INCLUDE_DEPENDS}
 )
 pluginlib_export_plugin_description_file(hardware_interface hardware_interface_plugin.xml)
-
-add_executable(robotiq_ros2_control_node src/node.cpp)
-target_include_directories(robotiq_ros2_control_node PUBLIC ${controller_manager_INCLUDE_DIRS})
-target_link_libraries(robotiq_ros2_control_node ${controller_manager_LIBRARIES})
-ament_target_dependencies(robotiq_ros2_control_node
-  controller_interface
-  hardware_interface
-  rclcpp
-)
-
-install(
-  TARGETS robotiq_ros2_control_node
-  DESTINATION lib/${PROJECT_NAME}
-)
 
 install(
   TARGETS robotiq_robot_driver_plugin

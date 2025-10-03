@@ -1,3 +1,72 @@
+The **Robotiq 2F Driver** package provides a hardware interface for controlling the Robotiq 2F-80 and 2F-140 grippers with ROS2 Control. It includes both configuration and launch files to facilitate hardware interaction.
+
+## ROS Control
+
+The `robotiq_robot_driver` package integrates with **ROS2 Control** to support the following functionalities:
+
+- **Position Command**: Allows sending position commands to the gripper.
+- **Velocity Command**: Allows setting the gripping speed.
+- **Position Command**: Allows setting the force threshold.
+- **Position State**: Provides feedback on the current joint positions.
+- **Velocity State**: Provides feedback on the current joint velocities.
+- **Effort State**: Provides feedback on the current joint velocities.
+
+---
+
+## Dependencies
+
+- **ros2_control**: The package is built on ros2_control and requires a working ROS2 installation.
+- **robotiq_140_description**: [Robot description](https://github.com/touchlab-avatarx/robotiq_140_description) Add this package to your workspace as a source checkout using vcs.
+
+---
+
+## Installation
+
+Follow [Colcon](https://colcon.readthedocs.io/en/released/user/quick-start.html) instructions for colcon package installation.
+
+To enable consistent naming of the device as `/dev/robotiq` and `/dev/robotiq<SERIAL_NUMBER>`, follow these steps:
+
+1. Copy the UDEV rules file to the appropriate directory:
+      ```
+      sudo cp udev/41-robotiq.rules /etc/udev/rules.d/
+      ```
+2. Reload the udev rules and trigger them:
+      ```
+      sudo udevadm control --reload-rules
+      sudo udevadm trigger
+      ```
+4. Verify the device is correctly named:
+      ```
+      ls -l /dev/robotiq*
+      ```
+
+If you are running the API or derived driver in a Docker container,
+you have to perform the above steps in the host system.
+
+---
+
+## Example usage
+
+Start the controller:
+```
+ros2 launch robotiq_robot_driver robotiq_control.launch.py
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # Robotiq Robot Driver
 
 ## Overview

@@ -1,0 +1,5 @@
+repositories:
+  robotiq_140_description:
+    type: git
+    url: git@github.com:touchlab-avatarx/robotiq_140_description.git
+    version: main
