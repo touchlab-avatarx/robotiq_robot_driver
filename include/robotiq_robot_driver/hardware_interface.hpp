@@ -10,10 +10,10 @@
 #include <thread>
 #include <mutex>
 
-#include "hardware_interface/visibility_control.h"
 #include "modbus.h"  // NOLINT
 
 #include "hardware_interface/hardware_info.hpp"
+#include "hardware_interface/types/hardware_component_interface_params.hpp"
 #include "hardware_interface/system_interface.hpp"
 #include "hardware_interface/types/hardware_interface_return_values.hpp"
 #include "realtime_tools/realtime_publisher.hpp"
@@ -83,12 +83,10 @@ public:
 
     virtual ~RobotiqPositionHardwareInterface();
 
+    // State/command interfaces are created by ros2_control from the URDF
+    // <ros2_control> block and accessed through set_state()/get_command().
     hardware_interface::CallbackReturn on_init(
-        const hardware_interface::HardwareInfo& system_info) final;
-
-    std::vector<hardware_interface::StateInterface> export_state_interfaces() final;
-
-    std::vector<hardware_interface::CommandInterface> export_command_interfaces() final;
+        const hardware_interface::HardwareComponentInterfaceParams& params) final;
 
     hardware_interface::CallbackReturn on_activate(
         const rclcpp_lifecycle::State& previous_state) final;
@@ -118,15 +116,16 @@ protected:
 
     std::shared_ptr<modbus_t> modbus_;
 
-    std::vector<double> hw_commands_positions_;
-    std::vector<double> hw_commands_velocities_;
-    std::vector<double> hw_commands_effort_;
-    std::vector<double> hw_states_positions_;
-    std::vector<double> hw_states_velocities_;
-    std::vector<double> hw_states_effort_;
-    std::vector<double> hw_states_command_;
+    // Fully qualified interface names ("<joint>/<interface>") of the controlled joint
+    std::string position_state_name_;
+    std::string velocity_state_name_;
+    std::string effort_state_name_;
+    std::string command_state_name_;
+    std::string position_command_name_;
+    std::string velocity_command_name_;
+    std::string effort_command_name_;
 
-    int command_interface_id_;
+    int command_interface_id_ = 0;
 
     RobotiqCommandRaw command_;
     RobotiqStateRaw state_;
@@ -140,7 +139,6 @@ protected:
 
     std::shared_ptr<rclcpp::Clock> clock_;
 
-    rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr grip_publisher_;
     std::shared_ptr<GripStatusPublisher> grip_realtime_publisher_;
     std::string prefix_;
     std::shared_ptr<rclcpp::Node> node_;

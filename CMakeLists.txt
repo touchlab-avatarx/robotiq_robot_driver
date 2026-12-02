@@ -41,6 +41,15 @@ add_library(robotiq_robot_driver_plugin
 )
 target_link_libraries(
   robotiq_robot_driver_plugin
+  PUBLIC
+  controller_manager::controller_manager
+  ${controller_manager_msgs_TARGETS}
+  hardware_interface::hardware_interface
+  pluginlib::pluginlib
+  rclcpp::rclcpp
+  rclcpp_lifecycle::rclcpp_lifecycle
+  realtime_tools::realtime_tools
+  PRIVATE
   ${modbus_LIBRARIES}
 )
 target_include_directories(
@@ -53,11 +62,6 @@ target_compile_options(
   robotiq_robot_driver_plugin
   PUBLIC
   ${modbus_CFLAGS_OTHER}
-)
-ament_target_dependencies(
-  robotiq_robot_driver_plugin
-  ${${PROJECT_NAME}_EXPORTED_TARGETS}
-  ${THIS_PACKAGE_INCLUDE_DEPENDS}
 )
 pluginlib_export_plugin_description_file(hardware_interface hardware_interface_plugin.xml)
 
